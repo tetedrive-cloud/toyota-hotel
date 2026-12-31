@@ -54,12 +54,27 @@ async def main():
 
     try:
         results = await asyncio.gather(*(one(d, h) for d in dates for h in scraper.HOTELS))
+        priced = sum(1 for _, _, r in results for k in ("noBf", "withBf") if (r.get(k) or {}).get("price"))
+        conds = sum(1 for _, _, r in results for k in ("noBf", "withBf") if k in r)
+        healthy = priced >= conds * 0.1   # 1割も取れない＝Google の表示が想定と違う
+        if not healthy or os.environ.get("SNAPSHOT") == "1":
+            await snapshot(s, dates[min(7, len(dates) - 1)])
     finally:
         await s.close()
 
+    print(f"料金が取れた条件: {priced}/{conds}件、{time.time() - t0:.0f}秒", flush=True)
+    if not healthy:
+        # 前回のデータは上書きしない。GitHub に「失敗」として通知させる
+        print("料金がほとんど取れませんでした。docs/debug/ に Google の画面を保存しました。")
+        sys.exit(1)
+
+    if os.environ.get("NO_SAVE") == "1":
+        print("テスト実行のため料金データは保存しません。", flush=True)
+        return
+
     old = load_old()
     stamp = datetime.datetime.now(JST).strftime("%m/%d %H:%M")
-    days, ok, kept = {}, 0, 0
+    days, kept = {}, 0
     for d, h, r in results:
         key = d.isoformat()
         entry = {"googleUrl": r.get("googleUrl"), "fetchedAt": stamp}
@@ -71,8 +86,6 @@ async def main():
             if prev:  # 取得に失敗したら前回のデータを残す（取得時刻つき）
                 entry = prev
                 kept += 1
-        else:
-            ok += 1
         days.setdefault(key, {})[h["id"]] = entry
 
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
@@ -80,13 +93,39 @@ async def main():
             "hotels": scraper.HOTELS, "days": days}
     with open(OUT, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, separators=(",", ":"))
+    print(f"保存しました（エラーで前回分を使用 {kept}件）", flush=True)
 
-    print(f"完了: 成功 {ok}/{total}件、失敗して前回分を使用 {kept}件、{time.time() - t0:.0f}秒", flush=True)
-    if ok < total * 0.3:
-        # ほとんど取れない＝Google にブロックされた等。GitHub に失敗として通知させる
-        print("取得できた件数が少なすぎます。Google の画面が変わったか、アクセスが制限された可能性があります。")
-        sys.exit(1)
 
+async def snapshot(s, d):
+    """原因調査用に、Google の画面（写真と文字）を docs/debug/ に保存する。"""
+    out = os.path.join(HERE, "docs", "debug")
+    os.makedirs(out, exist_ok=True)
+    h = scraper.HOTEL_BY_ID["atinn"]
+    page = await s._ctx.new_page()
+
+    async def save(name):
+        await page.screenshot(path=os.path.join(out, name + ".png"), full_page=True)
+        labels = await page.locator("button[aria-label]").evaluate_all(
+            "els => els.filter(e => e.offsetParent).map(e => e.getAttribute('aria-label'))")
+        with open(os.path.join(out, name + ".txt"), "w", encoding="utf-8") as f:
+            f.write("URL: " + page.url + "\n\n== offers ==\n")
+            f.write(json.dumps(await page.evaluate(scraper.OFFERS_JS), ensure_ascii=False, indent=1))
+            f.write("\n\n== buttons ==\n" + "\n".join(labels[:150]))
+            f.write("\n\n== text ==\n" + (await page.inner_text("body"))[:8000])
+
+    try:
+        await page.goto(scraper.search_url(h["query"], d, 1), wait_until="domcontentloaded", timeout=45000)
+        await page.wait_for_timeout(5000)
+        await save("1_open")
+        await s._open_prices_tab(page, h)
+        await save("2_prices")
+        await s._toggle(page, "禁煙")
+        await save("3_nonsmoking")
+    except Exception as e:
+        with open(os.path.join(out, "error.txt"), "w", encoding="utf-8") as f:
+            f.write(f"{type(e).__name__}: {e}")
+    finally:
+        await page.close()
 
 if __name__ == "__main__":
     asyncio.run(main())
