@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>豊田 ビジネスホテル選定ツール</title>
+<style>
+  :root{
+    --bg:#f5f6f8; --card:#fff; --ink:#1d2330; --sub:#6b7280; --line:#e5e7eb;
+    --accent:#1f6feb; --accent-weak:#e8f0fe; --best:#0f9d58; --best-weak:#e6f4ea;
+    --sat:#1f6feb; --sun:#d93025; --warn:#b26a00;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Segoe UI","Yu Gothic UI","Meiryo",sans-serif;background:var(--bg);color:var(--ink)}
+  header{background:#1d2330;color:#fff;padding:14px 20px;display:flex;align-items:center;gap:12px}
+  header h1{font-size:18px;margin:0;font-weight:600}
+  header .src{margin-left:auto;font-size:12px;opacity:.7}
+  main{max-width:1100px;margin:0 auto;padding:16px;display:grid;grid-template-columns:320px 1fr;gap:16px}
+  @media (max-width:860px){main{grid-template-columns:1fr}}
+  .card{background:var(--card);border-radius:10px;box-shadow:0 1px 3px rgba(0,0,0,.08);padding:16px}
+  .card h2{font-size:14px;margin:0 0 10px;color:var(--sub);font-weight:600}
+  /* calendar */
+  .cal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+  .cal-head button{border:none;background:var(--accent-weak);color:var(--accent);border-radius:6px;width:32px;height:32px;cursor:pointer;font-size:16px}
+  .cal-head button:disabled{opacity:.3;cursor:default}
+  .cal-head .ym{font-weight:600}
+  .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
+  .cal .dow{font-size:12px;color:var(--sub);padding:4px 0}
+  .cal .dow.sun,.cal .d.sun{color:var(--sun)} .cal .dow.sat,.cal .d.sat{color:var(--sat)}
+  .cal .d{padding:8px 0;border-radius:6px;cursor:pointer;font-size:14px;border:1px solid transparent}
+  .cal .d:hover{background:var(--accent-weak)}
+  .cal .d.past{color:#c4c7cc;cursor:default;background:none}
+  .cal .d.today{border-color:var(--accent)}
+  .cal .d.sel{background:var(--accent);color:#fff}
+  .cal .d.inrange{background:var(--accent-weak)}
+  .stay{margin-top:12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:14px}
+  .stay select{padding:4px 6px;border-radius:6px;border:1px solid var(--line)}
+  .stay .dates{font-weight:600}
+  .btn{display:inline-block;border:none;border-radius:8px;padding:10px 14px;font-size:14px;cursor:pointer;text-decoration:none;text-align:center}
+  .btn-sub{background:var(--accent-weak);color:var(--accent);width:100%;margin-top:12px}
+  .btn-sub[aria-disabled=true]{opacity:.5;pointer-events:none}
+  .note{font-size:12px;color:var(--sub);line-height:1.6;margin-top:10px}
+  /* results */
+  .status{font-size:13px;color:var(--sub);margin-bottom:10px;min-height:1.2em;display:flex;align-items:center;gap:8px}
+  .status.err{color:var(--sun)}
+  .status button{margin-left:auto;border:1px solid var(--line);background:#fff;border-radius:6px;padding:4px 10px;cursor:pointer;font-size:12px}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+  th{font-size:12px;color:var(--sub);text-align:left;font-weight:600;background:#fafbfc}
+  td.price{text-align:right;white-space:nowrap}
+  .pbtn{display:inline-block;min-width:110px;padding:6px 10px;border-radius:6px;background:var(--accent-weak);color:var(--accent);text-decoration:none;font-weight:600;text-align:right;font-size:15px}
+  .pbtn:hover{background:var(--accent);color:#fff}
+  .pbtn.best{background:var(--best-weak);color:var(--best);outline:2px solid var(--best)}
+  .pbtn.best:hover{background:var(--best);color:#fff}
+  .pbtn small{display:block;font-size:10px;font-weight:400;opacity:.85}
+  .na{color:#b0b4ba;font-size:12px}
+  .spin{display:inline-block;width:10px;height:10px;margin-right:4px;border:2px solid #c9d7f5;border-top-color:var(--accent);border-radius:50%;animation:sp .8s linear infinite;vertical-align:-1px}
+  @keyframes sp{to{transform:rotate(360deg)}}
+  .hname{font-weight:600}
+  .tag{display:inline-block;font-size:11px;padding:1px 6px;border-radius:10px;margin-left:4px;vertical-align:middle;font-weight:400}
+  .tag.free{background:var(--best-weak);color:var(--best)}
+  .tag.none{background:#f1f3f4;color:var(--sub)}
+  .tag.extra{background:#fef7e0;color:var(--warn)}
+  .links a{font-size:12px;color:var(--accent);white-space:nowrap}
+  tr.rank1 td{background:#f6fbf7}
+  .offline{background:#fdecea;color:#8a1c12;border-radius:8px;padding:12px 16px;margin:16px auto;max-width:1100px;font-size:14px;line-height:1.7;display:none}
+</style>
+</head>
+<body>
+<header>
+  <h1>🏨 豊田 ビジネスホテル選定ツール</h1>
+  <span class="src">料金：Google ホテル検索（禁煙・大人1名）</span>
+</header>
+
+<div class="offline" id="offline">
+  <b>ツールのサーバーが起動していません。</b><br>
+  このフォルダの <b>start.bat</b> をダブルクリックして起動してください（自動でこの画面が開きます）。
+</div>
+
+<main>
+  <!-- 左：①カレンダー -->
+  <section class="card">
+    <h2>① チェックイン日を選ぶ</h2>
+    <div class="cal-head">
+      <button id="prevM" aria-label="前の月">‹</button>
+      <span class="ym" id="ym"></span>
+      <button id="nextM" aria-label="次の月">›</button>
+    </div>
+    <div class="cal" id="cal"></div>
+
+    <div class="stay">
+      泊数
+      <select id="nights">
+        <option value="1">1泊</option><option value="2">2泊</option><option value="3">3泊</option>
+        <option value="4">4泊</option><option value="5">5泊</option>
+      </select>
+      <span class="dates" id="dates">日付未選択</span>
+    </div>
+
+    <a class="btn btn-sub" id="googleAll" target="_blank" rel="noopener" aria-disabled="true">② Google で豊田のホテルを一覧で見る</a>
+
+    <p class="note">
+      日付を選ぶと、Google ホテル検索で<b>禁煙・大人1名</b>の料金を自動で調べます（7軒で約1分。調べ終わったホテルから順に表示）。<br>
+      同じ日付は20分間、結果を再利用します。
+    </p>
+  </section>
+
+  <!-- 右：③④ 結果 -->
+  <section class="card">
+    <h2>③ 料金比較（金額をクリックで④予約サイトへ）</h2>
+    <div class="status" id="status">左のカレンダーからチェックイン日を選んでください。</div>
+    <table>
+      <thead>
+        <tr>
+          <th>ホテル</th>
+          <th style="text-align:right">素泊まり</th>
+          <th style="text-align:right">朝食付き</th>
+          <th>Google</th>
+        </tr>
+      </thead>
+      <tbody id="tbody"></tbody>
+    </table>
+    <p class="note">
+      ・金額は<b>宿泊合計（税込・大人1名）</b>のGoogle上の最安値。金額の下は予約サイト名。<br>
+      ・朝食無料のホテルは「朝食付き」欄に表示。リブマックスは朝食提供なしのため素泊まりのみ。<br>
+      ・プラザホテルはカプセルを除外し、シングルの部屋を優先。<br>
+      ・<span style="color:var(--best);font-weight:600">緑枠</span>＝最安値。最終金額は予約サイトの画面で必ず確認してください。<br>
+      ・「Google」は同じ条件（禁煙・日付・1名）の Google の料金ページ。他の予約サイトの料金も見られます。
+    </p>
+  </section>
+</main>
+
+<script>
+/* ===================== 状態 ===================== */
+const $ = id => document.getElementById(id);
+const BF_LABEL = { none:'朝食なし', free:'朝食無料', extra:'朝食別料金' };
+let HOTELS = [];
+let viewY, viewM, checkin = null;
+let results = {};        // id -> 結果 / 'loading' / 'error'
+let searchSeq = 0;       // 日付を連続で選んだとき、古い結果を捨てるための番号
+let t0 = 0, timer = null;
+const today = new Date(); today.setHours(0,0,0,0);
+viewY = today.getFullYear(); viewM = today.getMonth();
+
+/* ===================== 日付ユーティリティ ===================== */
+const pad = n => String(n).padStart(2,'0');
+const ymd = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const addDays = (d,n) => { const x = new Date(d); x.setDate(x.getDate()+n); return x; };
+const WD = ['日','月','火','水','木','金','土'];
+const fmtJ = d => `${d.getMonth()+1}/${d.getDate()}(${WD[d.getDay()]})`;
+const nights = () => Number($('nights').value);
+const checkout = () => checkin ? addDays(checkin, nights()) : null;
+const yen = n => '¥' + Number(n).toLocaleString('ja-JP');
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ===================== ① カレンダー ===================== */
+function renderCal(){
+  $('ym').textContent = `${viewY}年 ${viewM+1}月`;
+  const cal = $('cal'); cal.innerHTML = '';
+  WD.forEach((w,i)=>{
+    const e = document.createElement('div');
+    e.className = 'dow' + (i===0?' sun':i===6?' sat':''); e.textContent = w; cal.append(e);
+  });
+  const first = new Date(viewY, viewM, 1);
+  for(let i=0;i<first.getDay();i++) cal.append(document.createElement('div'));
+  const last = new Date(viewY, viewM+1, 0).getDate();
+  const co = checkout();
+  for(let day=1; day<=last; day++){
+    const d = new Date(viewY, viewM, day);
+    const e = document.createElement('div');
+    let cls = 'd';
+    if(d.getDay()===0) cls+=' sun'; if(d.getDay()===6) cls+=' sat';
+    if(d < today) cls+=' past';
+    if(+d === +today) cls+=' today';
+    if(checkin && +d === +checkin) cls+=' sel';
+    else if(checkin && d > checkin && d < co) cls+=' inrange';
+    e.className = cls; e.textContent = day;
+    if(d >= today) e.onclick = () => { checkin = d; onDateChange(); };
+    cal.append(e);
+  }
+  $('prevM').disabled = (viewY === today.getFullYear() && viewM === today.getMonth());
+}
+$('prevM').onclick = () => { viewM--; if(viewM<0){viewM=11;viewY--;} renderCal(); };
+$('nextM').onclick = () => { viewM++; if(viewM>11){viewM=0;viewY++;} renderCal(); };
+$('nights').onchange = () => { if(checkin) onDateChange(); };
+
+function onDateChange(){
+  renderCal();
+  $('dates').textContent = `${fmtJ(checkin)} → ${fmtJ(checkout())}`;
+  const g = $('googleAll');
+  g.href = googleListUrl(); g.setAttribute('aria-disabled','false');
+  search(false);
+}
+
+/* ===================== ② Google 一覧リンク ===================== */
+// Google の ts パラメータ（日付・大人1名）を組み立てる（scraper.py の make_ts と同じ）
+function makeTs(ci, n){
+  const co = addDays(ci, n);
+  const ld = (tag, b) => [tag, b.length, ...b];
+  const dt = d => [0x08, d.getFullYear() & 0x7f | 0x80, d.getFullYear() >> 7, 0x10, d.getMonth()+1, 0x18, d.getDate()];
+  const guests = [...ld(0x0a, [8,3]), 0x10, 1];
+  const dates = ld(0x12, [...ld(0x0a, dt(ci)), ...ld(0x12, dt(co)), 0x18, n]);
+  const f3 = [...ld(0x12, [...dates, 0x32, 2, 8, 1]), ...ld(0x2a, [...ld(0x0a, ld(0x3a, [0x4a,0x50,0x59])), 0x1a, 0])];
+  const raw = [8, 1, ...ld(0x12, guests), ...ld(0x1a, f3)];
+  return btoa(String.fromCharCode(...raw)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+}
+function googleListUrl(){
+  return `https://www.google.com/travel/search?hl=ja&gl=jp&q=${encodeURIComponent('豊田市 ホテル')}&ts=${makeTs(checkin, nights())}`;
+}
+
+/* ===================== ③ 料金取得 ===================== */
+async function search(refresh){
+  if(!checkin || !HOTELS.length) return;
+  const seq = ++searchSeq;
+  results = {}; HOTELS.forEach(h => results[h.id] = 'loading');
+  renderTable();
+  t0 = Date.now(); clearInterval(timer);
+  timer = setInterval(() => updateStatus(seq), 500); updateStatus(seq);
+
+  const q = `checkin=${ymd(checkin)}&nights=${nights()}` + (refresh ? '&refresh=1' : '');
+  await Promise.all(HOTELS.map(async h => {
+    let r;
+    try{
+      const res = await fetch(`/api/hotel?id=${h.id}&${q}`);
+      r = await res.json();
+    }catch(e){ r = { error: String(e) }; }
+    if(seq !== searchSeq) return;                 // 別の日付に切り替わっていたら捨てる
+    results[h.id] = r;
+    renderTable();
+  }));
+  if(seq === searchSeq){ clearInterval(timer); updateStatus(seq, true); }
+}
+
+function updateStatus(seq, done){
+  if(seq !== searchSeq) return;
+  const total = HOTELS.length;
+  const finished = HOTELS.filter(h => results[h.id] !== 'loading').length;
+  const sec = Math.round((Date.now() - t0) / 1000);
+  const s = $('status'); s.className = 'status';
+  if(!done){
+    s.innerHTML = `<span class="spin"></span>${fmtJ(checkin)}〜${nights()}泊：Google で料金を調査中… ${finished}/${total}軒（${sec}秒）`;
+    return;
+  }
+  const errs = HOTELS.filter(h => results[h.id] && results[h.id].error).length;
+  const when = (Object.values(results).find(r => r && r.fetchedAt) || {}).fetchedAt;
+  s.innerHTML = `${fmtJ(checkin)}〜${nights()}泊：${total}軒の調査完了` + (when ? `（${when} 時点）` : '')
+    + (errs ? `　<span style="color:var(--sun)">※${errs}軒で取得エラー</span>` : '')
+    + `<button id="refresh">最新に更新</button>`;
+  $('refresh').onclick = () => search(true);
+}
+
+/* ===================== 表示 ===================== */
+function priceOf(r, key){ return r && typeof r === 'object' && r[key] && r[key].price ? r[key].price : null; }
+function minOf(h){
+  const r = results[h.id];
+  const p = [priceOf(r,'noBf'), priceOf(r,'withBf')].filter(Boolean);
+  return p.length ? Math.min(...p) : Infinity;
+}
+
+function renderTable(){
+  const tb = $('tbody'); tb.innerHTML = '';
+  if(!checkin) return;
+  const best = Math.min(...HOTELS.map(minOf));
+  const order = HOTELS.slice().sort((a,b) => minOf(a) - minOf(b));
+
+  for(const h of order){
+    const r = results[h.id];
+    const loading = r === 'loading';
+    const tr = document.createElement('tr');
+    if(!loading && isFinite(best) && minOf(h) === best) tr.className = 'rank1';
+
+    const cell = (key, applicable, naText) => {
+      if(!applicable) return `<span class="na">${naText}</span>`;
+      if(loading) return `<span class="na"><span class="spin"></span>調査中…</span>`;
+      if(!r || r.error && !r[key]) return `<span class="na">取得失敗</span>`;
+      const o = r[key];
+      if(!o || !o.price) return `<span class="na">${o && o.error ? '取得失敗' : '空室なし／該当なし'}</span>`;
+      const href = o.bookingUrl || o.googleUrl || r.googleUrl;
+      const sub = esc(o.provider) + (h.breakfast === 'free' && o.meal === '素泊まり' ? '（素泊まり表記）' : '');
+      return `<a class="pbtn${o.price === best ? ' best' : ''}" href="${esc(href)}" target="_blank" rel="noopener"
+                title="${esc(o.text)}">${yen(o.price)}<small>${sub}</small></a>`;
+    };
+
+    const gUrl = r && typeof r === 'object' && r.googleUrl;
+    tr.innerHTML = `
+      <td><div class="hname">${esc(h.name)}<span class="tag ${h.breakfast}">${BF_LABEL[h.breakfast]}</span>${h.single_only ? '<span class="tag none">シングル</span>' : ''}</div></td>
+      <td class="price">${cell('noBf',  h.breakfast !== 'free', '朝食込みのみ')}</td>
+      <td class="price">${cell('withBf', h.breakfast !== 'none', '提供なし')}</td>
+      <td class="links">${gUrl ? `<a href="${esc(gUrl)}" target="_blank" rel="noopener">料金一覧</a>` : ''}</td>`;
+    tb.append(tr);
+  }
+}
+
+/* ===================== 起動 ===================== */
+(async () => {
+  renderCal();
+  try{
+    HOTELS = await (await fetch('/api/hotels')).json();
+  }catch(e){
+    $('offline').style.display = 'block';
+    $('status').textContent = 'start.bat から起動してください。';
+  }
+})();
+</script>
+</body>
+</html>

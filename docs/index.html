@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="豊田ホテル">
+<meta name="theme-color" content="#1d2330">
+<link rel="apple-touch-icon" href="icon.png">
+<title>豊田ホテル比較</title>
+<style>
+  :root{
+    --bg:#f2f3f6; --card:#fff; --ink:#1d2330; --sub:#6b7280; --line:#e5e7eb;
+    --accent:#1f6feb; --accent-weak:#e8f0fe; --best:#0f9d58; --best-weak:#e6f4ea;
+    --sat:#1f6feb; --sun:#d93025; --warn:#b26a00;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif;background:var(--bg);color:var(--ink);
+       padding-bottom:env(safe-area-inset-bottom)}
+  header{position:sticky;top:0;z-index:5;background:#1d2330;color:#fff;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;display:flex;align-items:baseline;gap:8px}
+  header h1{font-size:17px;margin:0;font-weight:600}
+  header .upd{margin-left:auto;font-size:11px;opacity:.75}
+  .wrap{max-width:560px;margin:0 auto;padding:12px}
+  .card{background:var(--card);border-radius:14px;box-shadow:0 1px 3px rgba(0,0,0,.07);padding:12px 14px;margin-bottom:12px}
+  .label{font-size:12px;color:var(--sub);font-weight:600;margin-bottom:6px}
+  /* calendar */
+  .cal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}
+  .cal-head button{border:none;background:var(--accent-weak);color:var(--accent);border-radius:8px;width:36px;height:32px;font-size:18px}
+  .cal-head button:disabled{opacity:.3}
+  .cal-head .ym{font-weight:600}
+  .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center}
+  .cal .dow{font-size:11px;color:var(--sub);padding:4px 0}
+  .cal .dow.sun,.cal .d.sun{color:var(--sun)} .cal .dow.sat,.cal .d.sat{color:var(--sat)}
+  .cal .d{padding:9px 0;border-radius:8px;font-size:15px}
+  .cal .d.off{color:#c9ccd1 !important}
+  .cal .d.today{box-shadow:inset 0 0 0 1px var(--accent)}
+  .cal .d.sel{background:var(--accent);color:#fff !important}
+  .sel-date{margin-top:8px;font-size:14px;display:flex;align-items:center;gap:8px}
+  .sel-date b{font-size:16px}
+  .sel-date a{margin-left:auto;font-size:12px;color:var(--accent);text-decoration:none}
+  /* hotel cards */
+  .hotel{background:var(--card);border-radius:14px;box-shadow:0 1px 3px rgba(0,0,0,.07);padding:12px 14px;margin-bottom:10px}
+  .hotel.best{box-shadow:0 0 0 2px var(--best)}
+  .hrow{display:flex;align-items:center;gap:6px;margin-bottom:8px}
+  .hname{font-weight:700;font-size:16px}
+  .tag{font-size:11px;padding:1px 7px;border-radius:10px}
+  .tag.free{background:var(--best-weak);color:var(--best)}
+  .tag.none{background:#f1f3f4;color:var(--sub)}
+  .tag.extra{background:#fef7e0;color:var(--warn)}
+  .glink{margin-left:auto;font-size:12px;color:var(--accent);text-decoration:none;white-space:nowrap}
+  .prices{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .p{border-radius:10px;padding:8px 10px;background:#f7f8fa;min-height:62px;display:flex;flex-direction:column;justify-content:center;text-decoration:none;color:inherit}
+  .p .k{font-size:11px;color:var(--sub)}
+  .p .v{font-size:19px;font-weight:700;color:var(--accent)}
+  .p .s{font-size:11px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  a.p{background:var(--accent-weak)}
+  a.p:active{filter:brightness(.92)}
+  a.p.min{background:var(--best-weak)} a.p.min .v{color:var(--best)}
+  .p.na .v{font-size:13px;color:#a0a4aa;font-weight:400}
+  .msg{text-align:center;color:var(--sub);font-size:14px;padding:24px 8px}
+  .note{font-size:11px;color:var(--sub);line-height:1.7;padding:4px 4px 16px}
+</style>
+</head>
+<body>
+<header>
+  <h1>🏨 豊田ホテル比較</h1>
+  <span class="upd" id="upd">読み込み中…</span>
+</header>
+
+<div class="wrap">
+  <section class="card">
+    <div class="label">① チェックイン日（1泊・大人1名・禁煙）</div>
+    <div class="cal-head">
+      <button id="prevM" aria-label="前の月">‹</button>
+      <span class="ym" id="ym"></span>
+      <button id="nextM" aria-label="次の月">›</button>
+    </div>
+    <div class="cal" id="cal"></div>
+    <div class="sel-date" id="selDate"></div>
+  </section>
+
+  <div id="list"><div class="msg">読み込み中…</div></div>
+
+  <p class="note">
+    ・金額は Google ホテル検索の最安値（1泊・大人1名・禁煙・税込）。毎朝自動で更新します。<br>
+    ・金額をタップすると予約サイトが開きます。最終金額は予約画面で必ず確認してください。<br>
+    ・朝食無料のホテルは「朝食付き」に表示。リブマックスは朝食提供なし。プラザホテルはシングルのみ（カプセル除外）。<br>
+    ・<span style="color:var(--best);font-weight:700">緑</span>＝その日の最安値。「Google」は同じ条件の Google 料金ページ。
+  </p>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const BF_LABEL = { none:'朝食なし', free:'朝食無料', extra:'朝食別料金' };
+const WD = ['日','月','火','水','木','金','土'];
+const pad = n => String(n).padStart(2,'0');
+const ymd = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const addDays = (d,n) => { const x = new Date(d); x.setDate(x.getDate()+n); return x; };
+const fmtJ = d => `${d.getMonth()+1}/${d.getDate()}(${WD[d.getDay()]})`;
+const yen = n => '¥' + Number(n).toLocaleString('ja-JP');
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+let DATA = null, sel = null;
+const today = new Date(); today.setHours(0,0,0,0);
+let viewY = today.getFullYear(), viewM = today.getMonth();
+
+// Google の ts パラメータ（日付・大人1名）— scraper.py の make_ts と同じ
+function makeTs(ci, n){
+  const co = addDays(ci, n);
+  const ld = (tag, b) => [tag, b.length, ...b];
+  const dt = d => [0x08, d.getFullYear() & 0x7f | 0x80, d.getFullYear() >> 7, 0x10, d.getMonth()+1, 0x18, d.getDate()];
+  const guests = [...ld(0x0a, [8,3]), 0x10, 1];
+  const dates = ld(0x12, [...ld(0x0a, dt(ci)), ...ld(0x12, dt(co)), 0x18, n]);
+  const f3 = [...ld(0x12, [...dates, 0x32, 2, 8, 1]), ...ld(0x2a, [...ld(0x0a, ld(0x3a, [0x4a,0x50,0x59])), 0x1a, 0])];
+  const raw = [8, 1, ...ld(0x12, guests), ...ld(0x1a, f3)];
+  return btoa(String.fromCharCode(...raw)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+}
+
+/* ---------- カレンダー ---------- */
+function hasData(d){ return DATA && DATA.days[ymd(d)]; }
+function renderCal(){
+  $('ym').textContent = `${viewY}年 ${viewM+1}月`;
+  const cal = $('cal'); cal.innerHTML = '';
+  WD.forEach((w,i) => { const e = document.createElement('div'); e.className = 'dow'+(i===0?' sun':i===6?' sat':''); e.textContent = w; cal.append(e); });
+  const first = new Date(viewY, viewM, 1);
+  for(let i=0;i<first.getDay();i++) cal.append(document.createElement('div'));
+  const last = new Date(viewY, viewM+1, 0).getDate();
+  for(let day=1; day<=last; day++){
+    const d = new Date(viewY, viewM, day);
+    const e = document.createElement('div');
+    let c = 'd';
+    if(d.getDay()===0) c+=' sun'; if(d.getDay()===6) c+=' sat';
+    if(!hasData(d)) c+=' off';
+    if(+d === +today) c+=' today';
+    if(sel && +d === +sel) c+=' sel';
+    e.className = c; e.textContent = day;
+    if(hasData(d)) e.onclick = () => select(d);
+    cal.append(e);
+  }
+  const keys = DATA ? Object.keys(DATA.days).sort() : [];
+  const lastKey = keys[keys.length-1];
+  $('prevM').disabled = viewY === today.getFullYear() && viewM === today.getMonth();
+  $('nextM').disabled = !lastKey || new Date(viewY, viewM+1, 1) > new Date(lastKey);
+}
+$('prevM').onclick = () => { viewM--; if(viewM<0){viewM=11;viewY--;} renderCal(); };
+$('nextM').onclick = () => { viewM++; if(viewM>11){viewM=0;viewY++;} renderCal(); };
+
+function select(d){
+  sel = d;
+  localStorage.setItem('toyotaSel', ymd(d));
+  renderCal();
+  const g = `https://www.google.com/travel/search?hl=ja&gl=jp&q=${encodeURIComponent('豊田市 ホテル')}&ts=${makeTs(d,1)}`;
+  $('selDate').innerHTML = `<b>${fmtJ(d)}</b> → ${fmtJ(addDays(d,1))}<a href="${g}" target="_blank" rel="noopener">② Googleで一覧 ›</a>`;
+  renderList();
+}
+
+/* ---------- ホテル一覧 ---------- */
+function priceOf(r, k){ return r && r[k] && r[k].price ? r[k].price : null; }
+function minOf(r){ const p = [priceOf(r,'noBf'), priceOf(r,'withBf')].filter(Boolean); return p.length ? Math.min(...p) : Infinity; }
+
+function renderList(){
+  const day = DATA.days[ymd(sel)] || {};
+  const hotels = DATA.hotels.slice().sort((a,b) => minOf(day[a.id]) - minOf(day[b.id]));
+  const best = Math.min(...hotels.map(h => minOf(day[h.id])));
+  $('list').innerHTML = hotels.map(h => {
+    const r = day[h.id];
+    const box = (k, title, applicable, naText) => {
+      if(!applicable) return `<div class="p na"><span class="k">${title}</span><span class="v">${naText}</span></div>`;
+      const o = r && r[k];
+      if(!o || !o.price) return `<div class="p na"><span class="k">${title}</span><span class="v">${o && o.error ? '取得失敗' : '空室なし／掲載なし'}</span></div>`;
+      const href = o.bookingUrl || o.googleUrl || r.googleUrl;
+      const note = h.breakfast === 'free' && o.meal === '素泊まり' ? '・素泊まり表記' : '';
+      return `<a class="p${o.price === best ? ' min' : ''}" href="${esc(href)}" target="_blank" rel="noopener">
+                <span class="k">${title}</span><span class="v">${yen(o.price)}</span><span class="s">${esc(o.provider)}${note}</span></a>`;
+    };
+    return `<div class="hotel${isFinite(best) && minOf(r) === best ? ' best' : ''}">
+      <div class="hrow"><span class="hname">${esc(h.name)}</span><span class="tag ${h.breakfast}">${BF_LABEL[h.breakfast]}</span>
+        ${r && r.googleUrl ? `<a class="glink" href="${esc(r.googleUrl)}" target="_blank" rel="noopener">Google ›</a>` : ''}</div>
+      <div class="prices">
+        ${box('noBf', '素泊まり', h.breakfast !== 'free', '朝食込みのみ')}
+        ${box('withBf', '朝食付き', h.breakfast !== 'none', '提供なし')}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+/* ---------- 起動 ---------- */
+(async () => {
+  try{
+    DATA = await (await fetch('data/prices.json?t=' + Date.now(), {cache:'no-store'})).json();
+  }catch(e){
+    $('upd').textContent = '';
+    $('list').innerHTML = '<div class="msg">料金データを読み込めませんでした。<br>しばらくしてから開き直してください。</div>';
+    renderCal(); return;
+  }
+  const g = new Date(DATA.generatedAt);
+  $('upd').textContent = `${g.getMonth()+1}/${g.getDate()} ${pad(g.getHours())}:${pad(g.getMinutes())} 更新`;
+  // 前回選んだ日付（まだデータがあれば）→ なければ今日
+  const saved = localStorage.getItem('toyotaSel');
+  let d = saved ? new Date(saved + 'T00:00:00') : today;
+  if(!hasData(d)) d = Object.keys(DATA.days).sort().map(k => new Date(k + 'T00:00:00')).find(x => x >= today) || today;
+  viewY = d.getFullYear(); viewM = d.getMonth();
+  if(hasData(d)) select(d); else { renderCal(); $('list').innerHTML = '<div class="msg">表示できる日付がありません。</div>'; }
+})();
+</script>
+</body>
+</html>

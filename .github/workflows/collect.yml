@@ -1,0 +1,49 @@
+# 毎朝 5:00（日本時間）に、今日から35日分の料金を調べて docs/data/prices.json を更新する。
+# 手動で実行したいときは GitHub の「Actions」タブ → collect-prices → 「Run workflow」。
+name: collect-prices
+
+on:
+  schedule:
+    - cron: "0 20 * * *"   # UTC 20:00 = 日本時間 5:00
+  workflow_dispatch:
+    inputs:
+      days:
+        description: "何日分調べるか"
+        default: "35"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: collect-prices
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    env:
+      TZ: Asia/Tokyo
+      DAYS: ${{ github.event.inputs.days || '35' }}
+      CONCURRENCY: "6"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+
+      - name: ブラウザ（Chromium）を準備
+        run: uv run --no-project --with playwright python -m playwright install --with-deps chromium
+
+      - name: 料金を収集
+        run: uv run --no-project --with playwright python -I -X utf8 collect.py
+
+      - name: 結果を保存
+        if: always()
+        run: |
+          if [ -f docs/data/prices.json ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add docs/data/prices.json
+            git diff --cached --quiet || git commit -m "料金データ更新 $(date +'%Y-%m-%d %H:%M')"
+            git push
+          fi
