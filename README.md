@@ -2,57 +2,45 @@
 
 豊田市の定宿7軒の料金（禁煙・大人1名）を Google ホテル検索から調べて比較するツール。
 
-| 使い方 | 料金 | 必要なもの |
+| 使い方 | 料金 | しくみ |
 |---|---|---|
-| **iPhone（スマホ）版** | 毎日5時・17時に自動更新（今日から35日分・1泊） | GitHub（無料） |
-| **PC 版**（start.bat） | 日付を選んだ時点の最新料金。連泊も可 | PC の Edge |
+| **iPhone（スマホ）版** | PC で1日2回（9時・13時ごろ）自動更新。今日から35日分・1泊 | PC が集めた結果を GitHub Pages で公開 |
+| **PC 版**（start.bat） | 日付を選んだ時点の最新料金。連泊も可 | PC の Edge で直接調べる |
+
+iPhone 版のページ: https://tetedrive-cloud.github.io/toyota-hotel/
+
+> GitHub のクラウド（アメリカ）で集める方式は、Google が米ドル・海外向けサイトの料金しか出さないため断念した。
+> 日本と同じ料金を取るため、収集は日本にある PC で行う。
 
 ## ファイル
 
 | ファイル | 役割 |
 |---|---|
-| `scraper.py` | Google ホテル検索から料金を読み取る本体（PC・クラウド共通） |
-| `collect.py` | 35日分をまとめて調べて `docs/data/prices.json` に保存（クラウド用） |
+| `scraper.py` | Google ホテル検索から料金を読み取る本体 |
+| `collect.py` | 35日分をまとめて調べて `docs/data/prices.json` に保存 |
+| `collect_upload.bat` | collect.py を実行し、結果を GitHub に送る（タスク スケジューラから自動実行） |
 | `docs/index.html` | iPhone 用の画面（GitHub Pages で公開） |
-| `.github/workflows/collect.yml` | 毎朝 collect.py を自動実行する設定 |
 | `start.bat` / `server.py` / `index.html` | PC 版 |
+| `logs/collect.log` | 自動収集の最新ログ（GitHub には送らない） |
 
----
+## 自動収集（タスク スケジューラ）
 
-## iPhone 版の初期設定（最初の1回だけ）
+- タスク名: `豊田ホテル料金収集`（Windows の「タスク スケジューラ」で確認・変更できる）
+- 実行時刻: 毎日 9:00 と 13:00。その時刻に PC が起動していなければ、次に起動したときに実行
+- 1回 40〜60 分ほど。画面には何も表示されない（裏で Edge が動く）
+- PC の電源が切れている間は更新されない。iPhone では前回のデータと更新時刻がそのまま見られる
 
-### 1. GitHub アカウントを作る
-https://github.com/signup で無料アカウントを作成する。
+すぐに更新したいときは `collect_upload.bat` をダブルクリック（終わるまで黒い画面が出ます）。
 
-### 2. リポジトリ（保存場所）を作る
-1. GitHub 右上の「＋」→「New repository」
-2. Repository name: `toyota-hotel`（任意）
-3. **Public** を選ぶ（無料で Web ページを公開するには Public が必要）
-4. 他はそのままで「Create repository」
+## iPhone で使う
 
-> Public なので、ホテル名・料金・プログラムは誰でも見られる状態になります（個人情報は含みません）。
-
-### 3. ファイルをアップロードする
-このフォルダのファイルを GitHub に送る（Claude に「GitHub にアップロードして」と頼めば代行できます）。
-
-### 4. Web ページの公開を有効にする
-1. リポジトリの「Settings」→ 左メニュー「Pages」
-2. Source:「Deploy from a branch」、Branch:「main」「/docs」→「Save」
-3. 数分後、同じ画面に `https://（ユーザー名）.github.io/toyota-hotel/` と表示される
-
-### 5. 料金の自動収集を動かす
-1. リポジトリの「Actions」タブ → 有効化のボタンが出たら押す
-2. 左の「collect-prices」→ 右の「Run workflow」→「Run workflow」
-3. 初回は 30〜60 分ほどで完了（緑のチェックになる）。以後は毎日5時・17時に自動実行
-
-### 6. iPhone のホーム画面に追加
-1. iPhone の Safari で `https://（ユーザー名）.github.io/toyota-hotel/` を開く
+1. iPhone の Safari で https://tetedrive-cloud.github.io/toyota-hotel/ を開く
 2. 共有ボタン →「ホーム画面に追加」
-
----
 
 ## うまく動かないとき
 
-- **Actions が赤い×になる**: Google にアクセスを制限されたか、Google の画面構成が変わった可能性があります。Actions の実行ログを Claude に見せてください。
-- **金額が古い**: 画面右上の「○/○ ○:○ 更新」を確認。取得に失敗した日は前回のデータを表示しています。
-- **ホテルの名前が見つからない**: `scraper.py` の `HOTELS` の `query`（Google で検索する名前）を直します。
+- **iPhone の更新時刻が古いまま**: PC で `logs/collect.log` を開いて最後の行を確認。
+  - `COLLECT FAILED`: 料金がほとんど取れなかった（Google の画面構成が変わった可能性）。前回のデータはそのまま残る
+  - `PUSH FAILED`: GitHub への送信に失敗（ネットワークやログインの問題）
+  - どちらもログを Claude に見せれば調べられる
+- **ホテルの名前が見つからない**: `scraper.py` の `HOTELS` の `query`（Google で検索する名前）を直す
