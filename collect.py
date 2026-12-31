@@ -33,7 +33,16 @@ def load_old():
         return {}
 
 
+def keep_awake():
+    """Windows で、収集中だけ PC がスリープしないようにする（画面が消える・ロックされるのは構わない）。"""
+    if os.name == "nt":
+        import ctypes
+        ES_CONTINUOUS, ES_SYSTEM_REQUIRED = 0x80000000, 0x00000001
+        ctypes.windll.kernel32.SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED)
+
+
 async def main():
+    keep_awake()
     now = datetime.datetime.now(JST)
     dates = [now.date() + datetime.timedelta(days=i) for i in range(DAYS)]
     total = len(dates) * len(scraper.HOTELS)
