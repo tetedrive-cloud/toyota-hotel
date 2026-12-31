@@ -39,7 +39,7 @@ def make_ts(checkin, nights=1, adults=1):
 
 
 def search_url(query, checkin, nights):
-    return ("https://www.google.com/travel/search?hl=ja&gl=jp&q=" + urllib.parse.quote(query)
+    return ("https://www.google.com/travel/search?hl=ja&gl=jp&curr=JPY&q=" + urllib.parse.quote(query)
             + "&ts=" + make_ts(checkin, nights))
 
 
